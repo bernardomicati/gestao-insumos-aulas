@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão de Insumos das Aulas Práticas</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <span class="logo">⚗️</span>
+    <div>
+      <h1>Insumos das Aulas Práticas</h1>
+      <small>PAPs × Inventário × Calendário</small>
+    </div>
+  </div>
+  <nav id="abas">
+    <button data-aba="painel" class="ativa">Painel</button>
+    <button data-aba="extrato">Extrato</button>
+    <button data-aba="calendario">Calendário</button>
+    <button data-aba="paps">PAPs</button>
+    <button data-aba="inventario">Inventário</button>
+    <button data-aba="vencimentos">Vencimentos</button>
+    <button data-aba="manutencao">Manutenção</button>
+    <button data-aba="dados">Dados</button>
+  </nav>
+</header>
+
+<main>
+  <!-- PAINEL -->
+  <section id="aba-painel" class="aba ativa">
+    <div class="cards" id="painel-cards"></div>
+    <div class="grade2">
+      <div class="bloco"><h3>Próximas aulas práticas</h3><div id="painel-aulas"></div></div>
+      <div class="bloco"><h3>Alertas</h3><div id="painel-alertas"></div></div>
+    </div>
+  </section>
+
+  <!-- EXTRATO -->
+  <section id="aba-extrato" class="aba">
+    <div class="barra">
+      <label>De <input type="date" id="ext-de"></label>
+      <label>Até <input type="date" id="ext-ate"></label>
+      <button class="sec" data-periodo="21">Próximas 3 semanas</button>
+      <button class="sec" data-periodo="mes">Mês seguinte</button>
+      <span class="espaco"></span>
+      <button class="sec" id="ext-exportar">Exportar Excel</button>
+      <button id="ext-imprimir">Imprimir</button>
+    </div>
+    <div id="extrato-resumo"></div>
+    <div id="extrato-aulas"></div>
+  </section>
+
+  <!-- CALENDARIO -->
+  <section id="aba-calendario" class="aba">
+    <div class="bloco destaque">
+      <h3>Planilha de datas (Excel)</h3>
+      <p class="ajuda">Continue editando suas datas no Excel. Vincule a planilha uma vez e use <b>Recarregar</b> sempre que mudar algo: o sistema relê o arquivo e atualiza o extrato. A planilha precisa ter colunas <b>Data</b> e <b>Disciplina</b> (opcionais: <b>PAP</b>/<b>Aula</b>, <b>Turma</b>, <b>Local</b>).</p>
+      <div class="barra">
+        <button id="cal-vincular">Vincular planilha</button>
+        <button class="sec" id="cal-recarregar">Recarregar planilha</button>
+        <label class="botao-arquivo sec">Importar arquivo…<input type="file" id="cal-arquivo" accept=".xlsx,.xls,.csv" hidden></label>
+        <span id="cal-status" class="ajuda"></span>
+      </div>
+    </div>
+    <div class="barra">
+      <button class="sec" id="cal-nova">+ Aula manual</button>
+      <label><input type="checkbox" id="cal-passadas"> mostrar aulas passadas</label>
+    </div>
+    <div id="cal-lista"></div>
+  </section>
+
+  <!-- PAPS -->
+  <section id="aba-paps" class="aba">
+    <div class="barra">
+      <button id="pap-nova">+ Nova PAP</button>
+      <label class="botao-arquivo sec">Importar PAPs (Excel)…<input type="file" id="pap-arquivo" accept=".xlsx,.xls,.csv" hidden></label>
+      <input type="search" id="pap-busca" placeholder="Buscar disciplina, PAP ou item…">
+    </div>
+    <div id="pap-lista"></div>
+  </section>
+
+  <!-- INVENTARIO -->
+  <section id="aba-inventario" class="aba">
+    <div class="barra">
+      <button id="inv-remessa">+ Entrada de remessa</button>
+      <button class="sec" id="inv-novo">+ Novo item</button>
+      <label class="botao-arquivo sec">Importar inventário (Excel)…<input type="file" id="inv-arquivo" accept=".xlsx,.xls,.csv" hidden></label>
+      <select id="inv-filtro">
+        <option value="">Todos</option>
+        <option value="insumo">Insumos</option>
+        <option value="equipamento">Equipamentos</option>
+      </select>
+      <input type="search" id="inv-busca" placeholder="Buscar item…">
+    </div>
+    <div id="inv-lista"></div>
+    <div class="bloco"><h3>Últimas movimentações</h3><div id="inv-movs"></div></div>
+  </section>
+
+  <!-- VENCIMENTOS -->
+  <section id="aba-vencimentos" class="aba">
+    <div class="barra">
+      <label>Avisar com <input type="number" id="venc-dias" min="1" style="width:5em"> dias de antecedência</label>
+    </div>
+    <div id="venc-lista"></div>
+  </section>
+
+  <!-- MANUTENCAO -->
+  <section id="aba-manutencao" class="aba">
+    <div class="barra">
+      <button id="man-nova">+ Registrar saída para manutenção</button>
+      <label><input type="checkbox" id="man-historico"> mostrar retornados</label>
+    </div>
+    <div id="man-lista"></div>
+  </section>
+
+  <!-- DADOS -->
+  <section id="aba-dados" class="aba">
+    <div class="grade2">
+      <div class="bloco">
+        <h3>Backup</h3>
+        <p class="ajuda">Os dados ficam salvos neste navegador. Exporte um backup em Excel com frequência (ele também serve para editar tudo no Excel e importar de volta).</p>
+        <div class="barra">
+          <button id="dados-exportar">Exportar backup (.xlsx)</button>
+          <label class="botao-arquivo sec">Restaurar backup…<input type="file" id="dados-importar" accept=".xlsx" hidden></label>
+        </div>
+      </div>
+      <div class="bloco">
+        <h3>Modelos de planilha</h3>
+        <p class="ajuda">Planilhas prontas para preencher e importar.</p>
+        <div class="barra">
+          <button class="sec" data-modelo="paps">Modelo de PAPs</button>
+          <button class="sec" data-modelo="inventario">Modelo de inventário</button>
+          <button class="sec" data-modelo="calendario">Modelo de calendário</button>
+        </div>
+      </div>
+      <div class="bloco">
+        <h3>Dados de exemplo</h3>
+        <p class="ajuda">Carrega disciplinas, itens e aulas fictícias para testar. Substitui os dados atuais.</p>
+        <button class="sec" id="dados-exemplo">Carregar exemplo</button>
+        <button class="perigo" id="dados-limpar">Apagar tudo</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="modal">
+  <form method="dialog" id="modal-form">
+    <h3 id="modal-titulo"></h3>
+    <div id="modal-corpo"></div>
+    <div class="modal-acoes">
+      <button value="cancelar" class="sec" formnovalidate>Cancelar</button>
+      <button value="ok" id="modal-ok">Salvar</button>
+    </div>
+  </form>
+</dialog>
+<div id="aviso"></div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="js/dados.js"></script>
+<script src="js/excel.js"></script>
+<script src="js/exemplo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
