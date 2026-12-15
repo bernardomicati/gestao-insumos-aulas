@@ -54,3 +54,7 @@ Modelos prontos: aba **Dados → Modelos de planilha**.
 - `js/excel.js`: leitura e geração de planilhas (biblioteca [SheetJS](https://sheetjs.com), em `vendor/`).
 - `js/app.js`: interface.
 - `js/exemplo.js`: dados fictícios para teste.
+
+## Arquivo único
+
+`python3 ferramentas/gerar_arquivo_unico.py` gera `Insumos-Aulas-Praticas.html`, um só arquivo com tudo embutido que abre com dois cliques no navegador.
