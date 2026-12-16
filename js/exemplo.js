@@ -48,22 +48,26 @@
     lote('Cronômetro', 4, '');
     lote('Bola de vôlei', 6, '');
 
-    const pap = (disciplina, nome, itens) => db.paps.push({
-      id: D.novoId(), disciplina, nome,
-      itens: itens.map(([n, q]) => ({ itemId: D.itemPorNome(db, n).id, quantidade: q })),
+    // PAPs sem quantidade (como na planilha do curso): só a lista de materiais
+    const pap = (curso, disciplina, nome, itens) => db.paps.push({
+      id: D.novoId(), curso, disciplina, nome,
+      itens: itens.map((n) => ({ itemId: D.itemPorNome(db, n).id, quantidade: null })),
     });
-    pap('Hematologia Clínica', 'PAP 01 - Hemograma e esfregaço', [['Tubo EDTA 4 mL', 30], ['Lâmina de vidro', 60], ['Corante Panótico', 1], ['Microscópio óptico', 10], ['Contador de células', 2], ['Luva de procedimento M', 1]]);
-    pap('Hematologia Básica', 'PAP 01 - Tipagem sanguínea', [['Lanceta descartável', 30], ['Lâmina de vidro', 30], ['Álcool 70%', 0.5], ['Luva de procedimento M', 1], ['Centrífuga', 1]]);
-    pap('Parasitologia', 'PAP 02 - Exame parasitológico de fezes', [['Lâmina de vidro', 40], ['Lamínula', 2], ['Solução de lugol', 1], ['Microscópio óptico', 10], ['Luva de procedimento M', 1]]);
-    pap('Educação Física', 'PAP 01 - Circuito funcional', [['Cone de treino', 16], ['Cronômetro', 2], ['Bola de vôlei', 4]]);
+    pap('Biomedicina', 'Hematologia Clínica', 'HEM-01', ['Tubo EDTA 4 mL', 'Lâmina de vidro', 'Microscópio óptico', 'Luva de procedimento M']);
+    pap('Biomedicina', 'Hematologia Clínica', 'HEM-02', ['Lâmina de vidro', 'Corante Panótico', 'Microscópio óptico', 'Contador de células']);
+    pap('Biomedicina', 'Hematologia Básica', 'HBA-01', ['Lanceta descartável', 'Lâmina de vidro', 'Álcool 70%', 'Luva de procedimento M']);
+    pap('Biomedicina', 'Hematologia Básica', 'HBA-02', ['Centrífuga', 'Tubo EDTA 4 mL']);
+    pap('Biomedicina', 'Parasitologia', 'PAR-01', ['Lâmina de vidro', 'Lamínula', 'Solução de lugol', 'Microscópio óptico']);
+    pap('Educação Física', 'Atividade Física e Saúde', 'EF-01', ['Cone de treino', 'Cronômetro']);
+    pap('Educação Física', 'Atividade Física e Saúde', 'EF-02', ['Bola de vôlei', 'Cone de treino']);
 
-    const aula = (data, disciplina, turma, local) => db.aulas.push({ id: D.novoId(), data, disciplina, pap: '', turma, local, origem: 'manual' });
-    aula(sabado(0), 'Hematologia Clínica', 'T1', 'Lab 2');
-    aula(sabado(0), 'Educação Física', 'T2', 'Quadra');
-    aula(sabado(1), 'Hematologia Básica', 'T1', 'Lab 2');
-    aula(sabado(1), 'Parasitologia', 'T3', 'Lab 1');
-    aula(sabado(2), 'Hematologia Clínica', 'T2', 'Lab 2');
-    aula(sabado(2), 'Bioquímica', 'T1', 'Lab 1');
+    const aula = (data, curso, disciplina, turma, local) => db.aulas.push({ id: D.novoId(), data, curso, disciplina, pap: '', turma, local, origem: 'manual' });
+    aula(sabado(0), 'Biomedicina', 'Hematologia Clínica', 'T1', 'Lab 2');
+    aula(sabado(0), 'Educação Física', 'Atividade Física e Saúde', 'T2', 'Quadra');
+    aula(sabado(1), 'Biomedicina', 'Hematologia Básica', 'T1', 'Lab 2');
+    aula(sabado(1), 'Biomedicina', 'Parasitologia', 'T3', 'Lab 1');
+    aula(sabado(2), 'Biomedicina', 'Hematologia Clínica', 'T2', 'Lab 2');
+    aula(sabado(2), 'Biomedicina', 'Bioquímica', 'T1', 'Lab 1');
 
     db.manutencoes.push({ id: D.novoId(), itemId: D.itemPorNome(db, 'Microscópio óptico').id, quantidade: 2, saida: D.somarDias(hj, -10), previsao: D.somarDias(hj, 20), destino: 'Assistência técnica (exemplo)', obs: 'Troca de lâmpada e ajuste do foco', retorno: '' });
     db.manutencoes.push({ id: D.novoId(), itemId: D.itemPorNome(db, 'Centrífuga').id, quantidade: 1, saida: D.somarDias(hj, -20), previsao: D.somarDias(hj, -2), destino: 'Fornecedor (exemplo)', obs: 'Rotor com ruído', retorno: '' });

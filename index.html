@@ -56,7 +56,7 @@
   <section id="aba-calendario" class="aba">
     <div class="bloco destaque">
       <h3>Planilha de datas (Excel)</h3>
-      <p class="ajuda">Continue editando suas datas no Excel. Vincule a planilha uma vez e use <b>Recarregar</b> sempre que mudar algo: o sistema relê o arquivo e atualiza o extrato. A planilha precisa ter colunas <b>Data</b> e <b>Disciplina</b> (opcionais: <b>PAP</b>/<b>Aula</b>, <b>Turma</b>, <b>Local</b>).</p>
+      <p class="ajuda">Continue editando suas datas no Excel. Vincule a planilha uma vez e use <b>Recarregar</b> sempre que mudar algo: o sistema relê o arquivo e atualiza o extrato. A planilha precisa ter colunas <b>Data</b> e <b>Disciplina</b> (opcionais: <b>Curso</b>, <b>PAP</b>, <b>Turma</b>, <b>Local</b>). Sem a coluna PAP, a aula usa a lista de materiais de todas as PAPs da disciplina.</p>
       <div class="barra">
         <button id="cal-vincular">Vincular planilha</button>
         <button class="sec" id="cal-recarregar">Recarregar planilha</button>
@@ -74,9 +74,11 @@
   <!-- PAPS -->
   <section id="aba-paps" class="aba">
     <div class="barra">
-      <button id="pap-nova">+ Nova PAP</button>
-      <label class="botao-arquivo sec">Importar PAPs (Excel)…<input type="file" id="pap-arquivo" accept=".xlsx,.xls,.csv" hidden></label>
-      <input type="search" id="pap-busca" placeholder="Buscar disciplina, PAP ou item…">
+      <label class="botao-arquivo">Importar planilha do curso (Excel)…<input type="file" id="pap-arquivo" accept=".xlsx,.xls,.csv" hidden></label>
+      <label class="botao-arquivo sec">Importar PAPs em PDF…<input type="file" id="pap-pdf" accept=".pdf" multiple hidden></label>
+      <button class="sec" id="pap-nova">+ Nova PAP</button>
+      <select id="pap-curso"><option value="">Todos os cursos</option></select>
+      <input type="search" id="pap-busca" placeholder="Buscar disciplina, código ou material…">
     </div>
     <div id="pap-lista"></div>
   </section>
@@ -130,7 +132,7 @@
         <h3>Modelos de planilha</h3>
         <p class="ajuda">Planilhas prontas para preencher e importar.</p>
         <div class="barra">
-          <button class="sec" data-modelo="paps">Modelo de PAPs</button>
+          <button class="sec" data-modelo="paps">Modelo de PAPs (por curso)</button>
           <button class="sec" data-modelo="inventario">Modelo de inventário</button>
           <button class="sec" data-modelo="calendario">Modelo de calendário</button>
         </div>
@@ -160,6 +162,9 @@
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="js/dados.js"></script>
 <script src="js/excel.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/pdf.worker.min.js"></script>
+<script src="js/pdf.js"></script>
 <script src="js/exemplo.js"></script>
 <script src="js/app.js"></script>
 </body>

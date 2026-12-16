@@ -4,8 +4,9 @@
  * Banco (salvo no navegador):
  *   itens        {id, nome, tipo: 'insumo'|'equipamento', unidade, local, obs}
  *   lotes        {id, itemId, quantidade, validade 'AAAA-MM-DD'|'', entrada, obs}
- *   paps         {id, disciplina, nome, itens: [{itemId, quantidade}]}
- *   aulas        {id, data, disciplina, pap, turma, local, origem: 'planilha'|'manual'}
+ *   paps         {id, curso, disciplina, nome (código da PAP), itens: [{itemId, quantidade|null}]}
+ *                (quantidade null = a PAP só lista o material, sem quantidade)
+ *   aulas        {id, data, curso, disciplina, pap, turma, local, origem: 'planilha'|'manual'}
  *   manutencoes  {id, itemId, quantidade, saida, previsao, destino, obs, retorno}
  *   movs         {id, data, itemId, tipo: 'entrada'|'baixa'|'ajuste', quantidade, motivo}
  */
@@ -188,7 +189,11 @@
   // ---------- PAPs × aulas ----------
   function papsDaAula(db, aula) {
     const dDisc = norm(aula.disciplina);
-    const daDisciplina = db.paps.filter((p) => norm(p.disciplina) === dDisc);
+    let daDisciplina = db.paps.filter((p) => norm(p.disciplina) === dDisc);
+    if (aula.curso) {
+      const doCurso = daDisciplina.filter((p) => norm(p.curso) === norm(aula.curso));
+      if (doCurso.length) daDisciplina = doCurso;
+    }
     if (aula.pap) {
       const n = norm(aula.pap);
       const exatas = daDisciplina.filter((p) => norm(p.nome) === n);
@@ -205,10 +210,33 @@
     const mapa = new Map();
     papsDaAula(db, aula).forEach((p) => {
       p.itens.forEach((x) => {
-        mapa.set(x.itemId, arred((mapa.get(x.itemId) || 0) + num(x.quantidade)));
+        const q = temQuantidade(x.quantidade) ? num(x.quantidade) : null;
+        const atual = mapa.has(x.itemId) ? mapa.get(x.itemId) : null;
+        // material sem quantidade só precisa estar disponível; com quantidade, soma
+        mapa.set(x.itemId, q == null ? atual : arred((atual || 0) + q));
       });
     });
     return mapa;
+  }
+  function temQuantidade(q) { return q != null && q !== '' && num(q) > 0; }
+  function cursos(db) {
+    const s = new Map();
+    db.paps.forEach((p) => { if (p.curso) s.set(norm(p.curso), p.curso); });
+    db.aulas.forEach((a) => { if (a.curso && !s.has(norm(a.curso))) s.set(norm(a.curso), a.curso); });
+    return [...s.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }
+  /* Lista única de materiais (receita de bolo) de um conjunto de PAPs:
+   * [{itemId, quantidade|null, paps: [nomes]}] em ordem alfabética */
+  function materiaisDasPaps(db, paps) {
+    const mapa = new Map();
+    paps.forEach((p) => p.itens.forEach((x) => {
+      const m = mapa.get(x.itemId) || { itemId: x.itemId, quantidade: null, paps: [] };
+      if (temQuantidade(x.quantidade)) m.quantidade = arred((m.quantidade || 0) + num(x.quantidade));
+      if (!m.paps.includes(p.nome)) m.paps.push(p.nome);
+      mapa.set(x.itemId, m);
+    }));
+    const nome = (id) => (itemPorId(db, id) || {}).nome || '';
+    return [...mapa.values()].sort((a, b) => nome(a.itemId).localeCompare(nome(b.itemId), 'pt-BR'));
   }
   function disciplinas(db) {
     const s = new Map();
@@ -243,7 +271,18 @@
       nec.forEach((qtd, itemId) => {
         const it = itemPorId(db, itemId) || { nome: '(item removido)', tipo: 'insumo', unidade: '' };
         let disponivel, falta, status, nota = '';
-        if (it.tipo === 'equipamento') {
+        const semQuantidade = qtd == null;
+        if (semQuantidade) {
+          // PAP sem quantidade: basta ter o material (válido / fora da manutenção) no dia
+          disponivel = it.tipo === 'equipamento' ? disponivelEm(db, itemId, aula.data)
+            : arred((saldo.get(itemId) || []).filter((l) => !l.validade || l.validade >= aula.data).reduce((s, l) => s + l.quantidade, 0));
+          falta = disponivel > 0 ? 0 : 1;
+          if (falta) {
+            const fora = it.tipo === 'equipamento' ? emManutencao(db, itemId, aula.data) : 0;
+            const vencidos = it.tipo === 'equipamento' ? 0 : arred((saldo.get(itemId) || []).filter((l) => l.validade && l.validade < aula.data).reduce((s, l) => s + l.quantidade, 0));
+            nota = fora ? 'em manutenção nesta data' : vencidos ? 'o que existe vence antes da aula' : '';
+          }
+        } else if (it.tipo === 'equipamento') {
           disponivel = disponivelEm(db, itemId, aula.data);
           falta = Math.max(0, arred(qtd - disponivel));
           const fora = emManutencao(db, itemId, aula.data);
@@ -263,15 +302,20 @@
           const vencidos = arred(ls.filter((l) => l.validade && l.validade < aula.data).reduce((s, l) => s + l.quantidade, 0));
           if (falta && vencidos) nota = vencidos + ' ' + (it.unidade || '') + ' vencem antes da aula';
         }
-        status = falta > 0 ? (disponivel > 0 ? 'parcial' : 'falta') : 'ok';
-        linhas.push({ itemId, nome: it.nome, tipo: it.tipo, unidade: it.unidade, necessario: qtd, disponivel, falta, status, nota });
+        status = falta > 0 ? (disponivel > 0 && !semQuantidade ? 'parcial' : 'falta') : 'ok';
+        linhas.push({ itemId, nome: it.nome, tipo: it.tipo, unidade: it.unidade, necessario: qtd, semQuantidade, disponivel, falta, status, nota });
 
-        const r = resumo.get(itemId) || { itemId, nome: it.nome, tipo: it.tipo, unidade: it.unidade, necessario: 0, falta: 0, primeiraData: aula.data, primeiraFalta: '' };
-        if (it.tipo === 'equipamento') {
-          r.necessario = Math.max(r.necessario, qtd);
+        const r = resumo.get(itemId) || { itemId, nome: it.nome, tipo: it.tipo, unidade: it.unidade, necessario: null, falta: 0, semQuantidade: true, aulas: 0, primeiraData: aula.data, primeiraFalta: '' };
+        r.aulas++;
+        if (semQuantidade) {
+          r.falta = Math.max(r.falta, falta);
+        } else if (it.tipo === 'equipamento') {
+          r.semQuantidade = false;
+          r.necessario = Math.max(r.necessario || 0, qtd);
           r.falta = Math.max(r.falta, falta);
         } else {
-          r.necessario = arred(r.necessario + qtd);
+          r.semQuantidade = false;
+          r.necessario = arred((r.necessario || 0) + qtd);
           r.falta = arred(r.falta + falta);
         }
         if (falta && !r.primeiraFalta) r.primeiraFalta = aula.data;
@@ -318,7 +362,7 @@
     carregar, salvar,
     itemPorId, itemPorNome, garantirItem, estoqueTotal, emManutencao, disponivelEm, excluirItem,
     registrarMov, entradaRemessa, baixarLote, ajustarEstoque, ordemValidade,
-    papsDaAula, necessidadesDaAula, disciplinas,
+    papsDaAula, necessidadesDaAula, disciplinas, cursos, materiaisDasPaps, temQuantidade,
     extrato, vencimentos, manutencoesAbertas, manutencoesAtrasadas,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

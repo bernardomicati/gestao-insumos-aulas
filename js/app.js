@@ -44,6 +44,7 @@
     $('#modal-corpo').innerHTML = corpo;
     $('#modal-ok').textContent = rotuloOk || 'Salvar';
     const form = $('#modal-form');
+    form.querySelector('button[value=cancelar]').onclick = null;
     form.onsubmit = (ev) => {
       if (ev.submitter && ev.submitter.value === 'cancelar') return;
       const erro = aoSalvar(form);
@@ -96,7 +97,7 @@
     const alertas = [];
     vencidos.forEach((v) => alertas.push(tag('vencido', 'erro') + ' ' + h(v.item.nome) + ': ' + fmt(v.lote.quantidade) + ' ' + h(v.item.unidade) + ' venceu em ' + D.br(v.lote.validade)));
     atrasadas.forEach((m) => alertas.push(tag('manutenção atrasada', 'erro') + ' ' + h((D.itemPorId(db, m.itemId) || {}).nome) + ': retorno previsto ' + D.br(m.previsao)));
-    faltam.slice(0, 8).forEach((r) => alertas.push(tag('falta', 'erro') + ' ' + h(r.nome) + ': faltam ' + fmt(r.falta) + ' ' + h(r.unidade) + ' até ' + D.br(r.primeiraFalta)));
+    faltam.slice(0, 8).forEach((r) => alertas.push(tag('falta', 'erro') + ' ' + h(r.nome) + (r.semQuantidade ? ': não tem em estoque' : ': faltam ' + fmt(r.falta) + ' ' + h(r.unidade)) + ', precisa até ' + D.br(r.primeiraFalta)));
     venc.filter((v) => !v.vencido).slice(0, 8).forEach((v) => alertas.push(tag('vence em ' + v.dias + 'd', 'alerta') + ' ' + h(v.item.nome) + ': ' + fmt(v.lote.quantidade) + ' ' + h(v.item.unidade) + ' em ' + D.br(v.lote.validade)));
     semPap.forEach((a) => alertas.push(tag('sem PAP', 'neutra') + ' ' + h(a.aula.disciplina) + ' em ' + D.br(a.aula.data) + ' não tem PAP cadastrada'));
     $('#painel-alertas').innerHTML = alertas.length ? '<ul class="lista-simples">' + alertas.map((a) => '<li><span>' + a + '</span></li>').join('') + '</ul>' : '<p class="vazio">Tudo em ordem.</p>';
@@ -125,22 +126,22 @@
       (faltam.length ? '<b style="color:var(--erro)">' + faltam.length + ' item(ns) precisam ser providenciados.</b>' : 'Todo o material necessário está disponível.') +
       ' Insumos são descontados aula a aula (o que uma aula usa não fica para a próxima); equipamentos são reaproveitados.</p>';
     html += tabela(
-      [{ t: 'Item' }, { t: 'Tipo' }, { t: 'Necessário', num: 1 }, { t: 'Estoque hoje', num: 1 }, { t: 'Falta', num: 1 }, { t: 'Providenciar até' }],
+      [{ t: 'Material' }, { t: 'Tipo' }, { t: 'Aulas', num: 1 }, { t: 'Necessário', num: 1 }, { t: 'Estoque hoje', num: 1 }, { t: 'Situação' }, { t: 'Providenciar até' }],
       ex.resumo.map((r) => [
-        h(r.nome), h(r.tipo), fmt(r.necessario) + ' ' + h(r.unidade), fmt(r.estoqueHoje),
-        r.falta ? '<b style="color:var(--erro)">' + fmt(r.falta) + '</b>' : tag('ok', 'ok'),
+        h(r.nome), h(r.tipo), r.aulas, r.semQuantidade ? '<span class="ajuda">—</span>' : fmt(r.necessario) + ' ' + h(r.unidade), fmt(r.estoqueHoje) + ' ' + h(r.unidade),
+        r.falta ? (r.semQuantidade ? tag('não tem', 'erro') : tag('faltam ' + fmt(r.falta), 'erro')) : tag('tem', 'ok'),
         r.primeiraFalta ? D.br(r.primeiraFalta) : '',
-      ]), 'Nenhuma aula com PAP neste período.') + '</div>';
+      ]), 'Nenhuma aula com PAP neste período.') + '<p class="ajuda">Quando a PAP não informa quantidade, o sistema só confere se o material existe em estoque (válido e fora da manutenção) no dia da aula.</p></div>';
     $('#extrato-resumo').innerHTML = html;
 
     $('#extrato-aulas').innerHTML = ex.aulas.map((a) => {
       const topo = '<div class="aula-topo"><span class="data">' + h(dataLonga(a.aula.data)) + '</span><span class="disc">' + h(a.aula.disciplina) + '</span>' +
-        '<span class="det">' + h([a.paps.map((p) => p.nome).join(' + ') || a.aula.pap, a.aula.turma, a.aula.local].filter(Boolean).join(' · ')) + '</span><span class="espaco"></span>' +
-        (a.semPap ? tag('sem PAP cadastrada', 'neutra') : a.faltas ? tag(a.faltas + ' item(ns) em falta', 'erro') : tag('material completo', 'ok')) + '</div>';
+        '<span class="det">' + h([a.aula.curso, a.aula.turma, a.aula.local].filter(Boolean).join(' · ')) + (a.paps.length ? '<br>' + h(a.paps.length + ' PAP(s): ' + a.paps.map((p) => p.nome).join(', ')) : '') + '</span><span class="espaco"></span>' +
+        (a.semPap ? tag('sem PAP cadastrada', 'neutra') : a.faltas ? tag(a.faltas + ' material(is) em falta', 'erro') : tag('tudo disponível', 'ok')) + '</div>';
       if (a.semPap) return '<div class="aula">' + topo + '<p class="vazio">Cadastre a PAP de "' + h(a.aula.disciplina) + '" na aba PAPs para saber o que essa aula precisa.</p></div>';
-      return '<div class="aula">' + topo + '<table><thead><tr><th>Item</th><th class="num">Necessário</th><th class="num">Disponível no dia</th><th>Situação</th><th>Observação</th></tr></thead><tbody>' +
-        a.linhas.map((l) => '<tr><td>' + h(l.nome) + ' <small class="ajuda">' + h(l.tipo) + '</small></td><td class="num">' + fmt(l.necessario) + ' ' + h(l.unidade) + '</td><td class="num">' + fmt(l.disponivel) + '</td><td>' +
-          (l.status === 'ok' ? tag('OK', 'ok') : l.status === 'parcial' ? tag('faltam ' + fmt(l.falta), 'alerta') : tag('falta ' + fmt(l.falta), 'erro')) + '</td><td class="ajuda">' + h(l.nota) + '</td></tr>').join('') +
+      return '<div class="aula">' + topo + '<table><thead><tr><th style="width:28px">✓</th><th>Material para separar</th><th class="num">Necessário</th><th class="num">Em estoque no dia</th><th>Situação</th><th>Observação</th></tr></thead><tbody>' +
+        a.linhas.map((l) => '<tr><td>☐</td><td>' + h(l.nome) + ' <small class="ajuda">' + h(l.tipo) + '</small></td><td class="num">' + (l.semQuantidade ? '<span class="ajuda">—</span>' : fmt(l.necessario) + ' ' + h(l.unidade)) + '</td><td class="num">' + fmt(l.disponivel) + ' ' + h(l.unidade) + '</td><td>' +
+          (l.status === 'ok' ? tag('tem', 'ok') : l.status === 'parcial' ? tag('faltam ' + fmt(l.falta), 'alerta') : tag(l.semQuantidade ? 'não tem' : 'falta ' + fmt(l.falta), 'erro')) + '</td><td class="ajuda">' + h(l.nota) + '</td></tr>').join('') +
         '</tbody></table></div>';
     }).join('');
   }
@@ -242,26 +243,27 @@
     });
     const nomeMes = (k) => { const [a, m] = k.split('-').map(Number); const s = new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
     $('#cal-lista').innerHTML = aulas.length ? [...meses].map(([k, lista]) => '<div class="bloco"><h3>' + h(nomeMes(k)) + '</h3>' + tabela(
-      [{ t: 'Data' }, { t: 'Disciplina' }, { t: 'PAP' }, { t: 'Turma' }, { t: 'Local' }, { t: 'PAP no sistema' }, { t: '' }],
+      [{ t: 'Data' }, { t: 'Curso' }, { t: 'Disciplina' }, { t: 'PAP' }, { t: 'Turma' }, { t: 'Local' }, { t: 'PAP no sistema' }, { t: '' }],
       lista.map((a) => {
         const paps = D.papsDaAula(db, a);
-        return [h(dataLonga(a.data)), h(a.disciplina), h(a.pap), h(a.turma), h(a.local),
+        return [h(dataLonga(a.data)), h(a.curso), h(a.disciplina), h(a.pap), h(a.turma), h(a.local),
           paps.length ? tag(paps.length + ' PAP(s)', 'ok') : tag('não cadastrada', 'neutra'),
           a.origem === 'manual' ? '<button class="link" data-aula-editar="' + a.id + '">editar</button><button class="link perigo" data-aula-excluir="' + a.id + '">excluir</button>' : '<small class="ajuda">da planilha</small>'];
       })) + '</div>').join('') : '<p class="vazio">Nenhuma aula. Vincule sua planilha de datas ou adicione uma aula manual.</p>';
   }
   function editarAula(aula) {
-    const a = aula || { data: D.hoje(), disciplina: '', pap: '', turma: '', local: '' };
+    const a = aula || { data: D.hoje(), curso: '', disciplina: '', pap: '', turma: '', local: '' };
     modal(aula ? 'Editar aula' : 'Nova aula manual',
-      listaDisciplinas() +
+      listaCursos() + listaDisciplinas() +
       '<p class="ajuda">Aulas da planilha se atualizam sozinhas ao recarregar. Use esta opção só para aulas avulsas.</p>' +
       '<div class="linha-campos"><div class="campo"><label>Data</label><input type="date" name="data" required value="' + h(a.data) + '"></div>' +
       '<div class="campo"><label>Turma</label><input name="turma" value="' + h(a.turma) + '"></div></div>' +
+      '<div class="campo"><label>Curso</label><input name="curso" list="dl-cursos" value="' + h(a.curso) + '"></div>' +
       '<div class="campo"><label>Disciplina</label><input name="disciplina" list="dl-disc" required value="' + h(a.disciplina) + '"></div>' +
       '<div class="campo"><label>PAP (opcional: em branco usa todas as PAPs da disciplina)</label><input name="pap" value="' + h(a.pap) + '"></div>' +
       '<div class="campo"><label>Local</label><input name="local" value="' + h(a.local) + '"></div>',
       (f) => {
-        const novo = { data: f.data.value, disciplina: f.disciplina.value.trim(), pap: f.pap.value.trim(), turma: f.turma.value.trim(), local: f.local.value.trim() };
+        const novo = { data: f.data.value, curso: f.curso.value.trim(), disciplina: f.disciplina.value.trim(), pap: f.pap.value.trim(), turma: f.turma.value.trim(), local: f.local.value.trim() };
         if (!novo.data || !novo.disciplina) return 'Informe data e disciplina.';
         if (aula) Object.assign(aula, novo); else db.aulas.push(Object.assign({ id: D.novoId(), origem: 'manual' }, novo));
         salvar();
@@ -275,71 +277,155 @@
   });
 
   // ---------- PAPs ----------
+  function listaCursos() {
+    return '<datalist id="dl-cursos">' + D.cursos(db).map((c) => '<option value="' + h(c) + '">').join('') + '</datalist>';
+  }
   function renderPaps() {
     const busca = D.norm($('#pap-busca').value);
-    const paps = db.paps.filter((p) => !busca || D.norm(p.disciplina + ' ' + p.nome + ' ' + p.itens.map((x) => (D.itemPorId(db, x.itemId) || {}).nome).join(' ')).includes(busca))
-      .sort((a, b) => (a.disciplina + a.nome).localeCompare(b.disciplina + b.nome, 'pt-BR'));
+    const selCurso = $('#pap-curso');
+    const cursos = D.cursos(db);
+    const atual = selCurso.value;
+    selCurso.innerHTML = '<option value="">Todos os cursos</option>' + cursos.map((c) => '<option' + (c === atual ? ' selected' : '') + '>' + h(c) + '</option>').join('');
     if (!db.paps.length) {
-      $('#pap-lista').innerHTML = '<div class="bloco"><p>Cadastre cada PAP com a lista de insumos e equipamentos da aula. Dá para fazer uma a uma (+ Nova PAP) ou importar várias de uma planilha com as colunas <b>Disciplina, PAP, Item, Tipo, Quantidade, Unidade</b> (baixe o modelo na aba Dados).</p></div>';
+      $('#pap-lista').innerHTML = '<div class="bloco"><p>Importe a planilha de cada curso com as colunas <b>Disciplina</b>, <b>Código da PAP</b> e <b>Material</b> (as outras colunas são ignoradas). ' +
+        'A disciplina e o código só precisam aparecer na primeira linha de cada bloco. Também dá para importar as PAPs em PDF ou cadastrar uma a uma.</p></div>';
       return;
     }
-    $('#pap-lista').innerHTML = paps.map((p) => '<div class="pap"><div class="pap-topo"><span class="disc">' + h(p.disciplina) + '</span><span class="nome">' + h(p.nome !== p.disciplina ? p.nome : '') + '</span><span class="espaco"></span>' +
-      '<button class="link" data-pap-editar="' + p.id + '">editar</button><button class="link" data-pap-copiar="' + p.id + '">duplicar</button><button class="link perigo" data-pap-excluir="' + p.id + '">excluir</button></div>' +
-      (p.itens.length ? '<table><thead><tr><th>Item</th><th>Tipo</th><th class="num">Por aula</th><th class="num">Estoque hoje</th></tr></thead><tbody>' +
-        p.itens.map((x) => { const it = D.itemPorId(db, x.itemId) || {}; const est = D.disponivelEm(db, x.itemId, D.hoje()); return '<tr><td>' + h(it.nome) + '</td><td>' + h(it.tipo) + '</td><td class="num">' + fmt(x.quantidade) + ' ' + h(it.unidade) + '</td><td class="num">' + (est >= x.quantidade ? fmt(est) : '<b style="color:var(--erro)">' + fmt(est) + '</b>') + '</td></tr>'; }).join('') +
-        '</tbody></table>' : '<p class="vazio" style="padding:10px 16px">Sem itens.</p>') + '</div>').join('') || '<p class="vazio">Nada encontrado.</p>';
+    const nomeItem = (id) => (D.itemPorId(db, id) || {}).nome || '';
+    const paps = db.paps.filter((p) => (!selCurso.value || p.curso === selCurso.value) &&
+      (!busca || D.norm([p.curso, p.disciplina, p.nome].concat(p.itens.map((x) => nomeItem(x.itemId))).join(' ')).includes(busca)));
+    // agrupa curso -> disciplina
+    const grupos = new Map();
+    paps.forEach((p) => {
+      const k = (p.curso || '') + '\u0000' + p.disciplina;
+      if (!grupos.has(k)) grupos.set(k, { curso: p.curso || '', disciplina: p.disciplina, paps: [] });
+      grupos.get(k).paps.push(p);
+    });
+    const ordenados = [...grupos.values()].sort((a, b) => (a.curso + a.disciplina).localeCompare(b.curso + b.disciplina, 'pt-BR'));
+    const hj = D.hoje();
+    let cursoAnt = null, html = '';
+    ordenados.forEach((g) => {
+      if (g.curso !== cursoAnt) { html += '<h2 class="titulo-curso">' + h(g.curso || 'Sem curso') + '</h2>'; cursoAnt = g.curso; }
+      g.paps.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+      const mats = D.materiaisDasPaps(db, g.paps);
+      const aberta = abertas.has(g.curso + '|' + g.disciplina) || !!busca;
+      html += '<div class="pap"><div class="pap-topo"><button class="link" data-disc-abrir="' + h(g.curso + '|' + g.disciplina) + '">' + (aberta ? '▾' : '▸') + '</button><span class="disc">' + h(g.disciplina) + '</span>' +
+        '<span class="nome">' + g.paps.length + ' PAP(s) · ' + mats.length + ' material(is)</span><span class="espaco"></span>' +
+        '<span class="chips">' + g.paps.map((p) => '<button class="chip" data-pap-editar="' + p.id + '" title="Editar ' + h(p.nome) + '">' + h(p.nome) + '</button>').join('') + '</span></div>' +
+        (aberta ? '<table><thead><tr><th>Material (lista da disciplina)</th><th>Tipo</th><th>Em estoque hoje</th><th>PAPs</th></tr></thead><tbody>' +
+          mats.map((m) => { const it = D.itemPorId(db, m.itemId) || {}; const est = D.disponivelEm(db, m.itemId, hj);
+            return '<tr><td>' + h(it.nome) + (m.quantidade != null ? ' <small class="ajuda">(' + fmt(m.quantidade) + ' ' + h(it.unidade) + ')</small>' : '') + '</td><td>' + h(it.tipo) + '</td><td>' + (est > 0 ? fmt(est) + ' ' + h(it.unidade) : tag('não tem', 'erro')) + '</td><td class="ajuda">' + h(m.paps.join(', ')) + '</td></tr>'; }).join('') +
+          '</tbody></table>' : '') + '</div>';
+    });
+    $('#pap-lista').innerHTML = html || '<p class="vazio">Nada encontrado.</p>';
   }
+  const abertas = new Set();
   function linhaItemPap(nome, qtd) {
-    return '<div class="linha-item"><input name="item" list="dl-itens" placeholder="Item" value="' + h(nome) + '"><input name="qtd" type="number" step="any" min="0" placeholder="Qtd" value="' + h(qtd) + '"><button type="button" class="link perigo" data-remover-linha>✕</button></div>';
+    return '<div class="linha-item"><input name="item" list="dl-itens" placeholder="Material" value="' + h(nome) + '"><input name="qtd" type="number" step="any" min="0" placeholder="Qtd (opc.)" value="' + h(qtd == null ? '' : qtd) + '"><button type="button" class="link perigo" data-remover-linha>✕</button></div>';
+  }
+  function salvarPap(pap, dados) {
+    // mesmo curso + disciplina + código substitui a PAP existente
+    const chave = (p) => D.norm(p.curso) + '|' + D.norm(p.disciplina) + '|' + D.norm(p.nome);
+    if (pap) { Object.assign(pap, dados); return; }
+    const igual = db.paps.find((p) => chave(p) === chave(dados));
+    if (igual) Object.assign(igual, dados); else db.paps.push(Object.assign({ id: D.novoId() }, dados));
+  }
+  function itensDeNomes(nomes, qtds) {
+    const itens = [];
+    nomes.forEach((n, i) => {
+      if (!String(n).trim()) return;
+      const it = D.garantirItem(db, n);
+      const q = qtds && D.num(qtds[i]) > 0 ? D.num(qtds[i]) : null;
+      const ja = itens.find((x) => x.itemId === it.id);
+      if (ja) { if (q != null) ja.quantidade = (ja.quantidade || 0) + q; } else itens.push({ itemId: it.id, quantidade: q });
+    });
+    return itens;
   }
   function editarPap(pap, copia) {
-    const p = pap || { disciplina: '', nome: '', itens: [] };
+    const p = pap || { curso: $('#pap-curso').value || '', disciplina: '', nome: '', itens: [] };
     const linhas = p.itens.map((x) => linhaItemPap((D.itemPorId(db, x.itemId) || {}).nome, x.quantidade)).join('') + linhaItemPap('', '');
     const dlg = modal(pap && !copia ? 'Editar PAP' : 'Nova PAP',
-      listaDisciplinas() + listaItens() +
+      listaCursos() + listaDisciplinas() + listaItens() +
+      '<div class="linha-campos"><div class="campo"><label>Curso</label><input name="curso" list="dl-cursos" value="' + h(p.curso) + '"></div>' +
+      '<div class="campo"><label>Código da PAP</label><input name="nome" value="' + h(copia ? p.nome + ' (cópia)' : p.nome) + '" placeholder="Ex.: PAP 03"></div></div>' +
       '<div class="campo"><label>Disciplina</label><input name="disciplina" list="dl-disc" required value="' + h(p.disciplina) + '"></div>' +
-      '<div class="campo"><label>Nome da PAP / prática</label><input name="nome" value="' + h(copia ? p.nome + ' (cópia)' : p.nome) + '" placeholder="Ex.: PAP 03 - Esfregaço sanguíneo"></div>' +
-      '<label>Itens necessários por aula (itens novos são criados como insumo; troque para equipamento no Inventário)</label>' +
+      '<label>Materiais (quantidade é opcional)</label>' +
       '<div class="itens-pap" id="pap-itens" style="margin-top:6px">' + linhas + '</div>' +
-      '<button type="button" class="sec" id="pap-mais">+ item</button>',
+      '<button type="button" class="sec" id="pap-mais">+ material</button>' +
+      (pap && !copia ? ' <button type="button" class="perigo" id="pap-excluir">Excluir PAP</button>' : ''),
       (f) => {
         const disciplina = f.disciplina.value.trim();
         if (!disciplina) return 'Informe a disciplina.';
-        const nomes = [...f.querySelectorAll('[name=item]')], qtds = [...f.querySelectorAll('[name=qtd]')];
-        const itens = [];
-        nomes.forEach((n, i) => {
-          if (!n.value.trim()) return;
-          const it = D.garantirItem(db, n.value);
-          const q = D.num(qtds[i].value) || 1;
-          const ja = itens.find((x) => x.itemId === it.id);
-          if (ja) ja.quantidade += q; else itens.push({ itemId: it.id, quantidade: q });
-        });
-        const dados = { disciplina, nome: f.nome.value.trim() || disciplina, itens };
-        if (pap && !copia) Object.assign(pap, dados); else db.paps.push(Object.assign({ id: D.novoId() }, dados));
+        const itens = itensDeNomes([...f.querySelectorAll('[name=item]')].map((x) => x.value), [...f.querySelectorAll('[name=qtd]')].map((x) => x.value));
+        salvarPap(pap && !copia ? pap : null, { curso: f.curso.value.trim(), disciplina, nome: f.nome.value.trim() || disciplina, itens });
         salvar();
       });
     dlg.querySelector('#pap-mais').onclick = () => dlg.querySelector('#pap-itens').insertAdjacentHTML('beforeend', linhaItemPap('', ''));
     dlg.querySelector('#pap-itens').onclick = (e) => { if (e.target.dataset.removerLinha != null) e.target.parentElement.remove(); };
+    const ex = dlg.querySelector('#pap-excluir');
+    if (ex) ex.onclick = () => { dlg.close(); confirmar('Excluir PAP', 'Excluir a PAP "' + pap.nome + '"? Os materiais continuam no inventário.', () => { db.paps = db.paps.filter((x) => x.id !== pap.id); salvar(); }, 'Excluir'); };
   }
   $('#pap-nova').addEventListener('click', () => editarPap(null));
   $('#pap-busca').addEventListener('input', render);
+  $('#pap-curso').addEventListener('change', render);
   $('#pap-lista').addEventListener('click', (e) => {
-    const d = e.target.dataset;
-    const achar = (id) => db.paps.find((p) => p.id === id);
-    if (d.papEditar) editarPap(achar(d.papEditar));
-    if (d.papCopiar) editarPap(achar(d.papCopiar), true);
-    if (d.papExcluir) confirmar('Excluir PAP', 'Excluir esta PAP? Os itens continuam no inventário.', () => { db.paps = db.paps.filter((p) => p.id !== d.papExcluir); salvar(); }, 'Excluir');
+    const alvo = e.target.closest('[data-pap-editar],[data-disc-abrir]');
+    if (!alvo) return;
+    const d = alvo.dataset;
+    if (d.papEditar) editarPap(db.paps.find((p) => p.id === d.papEditar));
+    if (d.discAbrir != null) { abertas.has(d.discAbrir) ? abertas.delete(d.discAbrir) : abertas.add(d.discAbrir); render(); }
   });
   $('#pap-arquivo').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
-    try {
-      const r = X.importarPaps(db, X.lerArquivo(await f.arrayBuffer()));
-      salvar();
-      aviso(r.paps + ' PAP(s) importada(s) com ' + r.linhas + ' linha(s) de itens.');
-    } catch (err) { aviso(err.message); }
+    let wb;
+    try { wb = X.lerArquivo(await f.arrayBuffer()); } catch (err) { aviso(err.message); return; }
+    const sugestao = wb.SheetNames.length === 1 && !/^(planilha|sheet|plan)\s*\d*$/i.test(wb.SheetNames[0]) ? wb.SheetNames[0] : f.name.replace(/\.(xlsx|xls|csv)$/i, '');
+    modal('Importar planilha do curso', listaCursos() +
+      '<p class="ajuda">Arquivo: <b>' + h(f.name) + '</b>. São lidas só as colunas <b>Disciplina</b>, <b>Código da PAP</b> e <b>Material</b>. ' +
+      'Reimportar um curso substitui todas as PAPs dele. Se o arquivo tiver uma aba por curso (ou uma coluna Curso), cada aba vira um curso e o nome abaixo é ignorado.</p>' +
+      '<div class="campo"><label>Curso</label><input name="curso" list="dl-cursos" required value="' + h(sugestao) + '"></div>',
+      (form) => {
+        try {
+          const r = X.importarPaps(db, wb, form.curso.value.trim());
+          salvar();
+          aviso('Curso ' + r.cursos.join(', ') + ': ' + r.disciplinas + ' disciplina(s), ' + r.paps + ' PAP(s), ' + r.linhas + ' material(is) lido(s).');
+        } catch (err) { return err.message; }
+      }, 'Importar');
   });
+  $('#pap-pdf').addEventListener('change', async (e) => {
+    const arquivos = [...e.target.files];
+    e.target.value = '';
+    const fila = [];
+    for (const f of arquivos) {
+      try {
+        (await window.PdfPaps.lerPapsPdf(await f.arrayBuffer(), f.name)).forEach((p) => fila.push(Object.assign({ arquivo: f.name }, p)));
+      } catch (err) { aviso(f.name + ': ' + err.message); }
+    }
+    revisarPdf(fila, 0, 0);
+  });
+  function revisarPdf(fila, i, salvas) {
+    if (i >= fila.length) { if (fila.length) aviso(salvas + ' PAP(s) salva(s) a partir de PDF.'); return; }
+    const p = fila[i];
+    const cursoPadrao = p.curso || $('#pap-curso').value || (fila[i - 1] && fila[i - 1].cursoFinal) || '';
+    const dlg = modal('Revisar PAP do PDF (' + (i + 1) + ' de ' + fila.length + ')', listaCursos() + listaDisciplinas() +
+      '<p class="ajuda">Arquivo: <b>' + h(p.arquivo) + '</b>. Confira o que foi lido e corrija se precisar' + (p.materiais.length ? '' : ' (não encontrei a lista de materiais: cole abaixo)') + '.</p>' +
+      '<div class="linha-campos"><div class="campo"><label>Curso</label><input name="curso" list="dl-cursos" value="' + h(cursoPadrao) + '"></div>' +
+      '<div class="campo"><label>Código da PAP</label><input name="codigo" value="' + h(p.codigo) + '"></div></div>' +
+      '<div class="campo"><label>Disciplina</label><input name="disciplina" list="dl-disc" value="' + h(p.disciplina) + '"></div>' +
+      '<div class="campo"><label>Materiais (um por linha)</label><textarea name="materiais" rows="12">' + h(p.materiais.join('\n')) + '</textarea></div>',
+      (f) => {
+        const disciplina = f.disciplina.value.trim();
+        if (!disciplina) return 'Informe a disciplina.';
+        const nomes = f.materiais.value.split('\n').map((x) => x.trim()).filter(Boolean);
+        p.cursoFinal = f.curso.value.trim();
+        salvarPap(null, { curso: p.cursoFinal, disciplina, nome: f.codigo.value.trim() || disciplina, itens: itensDeNomes(nomes) });
+        salvar();
+        setTimeout(() => revisarPdf(fila, i + 1, salvas + 1), 0);
+      }, i + 1 < fila.length ? 'Salvar e próximo' : 'Salvar');
+    dlg.querySelector('.modal-acoes button[value=cancelar]').onclick = () => setTimeout(() => revisarPdf(fila, i + 1, salvas), 0);
+  }
 
   // ---------- INVENTÁRIO ----------
   function renderInventario() {

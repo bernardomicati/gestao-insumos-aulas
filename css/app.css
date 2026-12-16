@@ -141,3 +141,10 @@ dialog h3 { margin: 0 0 14px; }
   .aba { display: none !important; }
   .aba.ativa { display: block !important; }
 }
+
+.titulo-curso { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--pri); margin: 22px 0 10px; }
+.titulo-curso:first-child { margin-top: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.chip { background: #eef6f9; color: var(--pri); border: 1px solid #cfe5ee; padding: 2px 10px; border-radius: 14px; font-size: 12.5px; }
+.chip:hover { background: #dcedf4; }
+.pap-topo { flex-wrap: wrap; }
